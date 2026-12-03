@@ -39,9 +39,11 @@ set -g extended-keys-format csi-u
 set -g set-titles on
 set -g set-titles-string "#W #{command} #T #{session_path}"
 
-# better pane splitting
-bind | split-window -h
-bind - split-window -v
+# Start splits in the active pane's directory.
+bind | split-window -h -c '#{pane_current_path}'
+bind - split-window -v -c '#{pane_current_path}'
+bind % split-window -h -c '#{pane_current_path}'
+bind '"' split-window -v -c '#{pane_current_path}'
 
 # http://robots.thoughtbot.com/post/53022241323/seamlessly-navigate-vim-and-tmux-splits
 # smart pane switching with awareness of vim splits
