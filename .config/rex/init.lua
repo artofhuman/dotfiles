@@ -98,9 +98,28 @@ rex.bind("ctrl+[KeyK]", focus_pane("up"))
 rex.bind("ctrl+[KeyL]", focus_pane("right"))
 rex.bind("ctrl+space", "pane.zoom")
 
--- Toggle the floating pane with Cmd+J instead of Option+Cmd+M.
+rex.action{
+  name = "toggle_floating",
+  title = "Toggle Floating Pane",
+  run = function()
+    local view = rex.session.view{}
+    for _, window in ipairs(view and view.windows or {}) do
+      if window.window_id == view.active_window_id then
+        for _, layer in ipairs(window.layers) do
+          if layer.kind == "floating" then
+            rex.client.queue("pane.minimize_floating")
+            return true
+          end
+        end
+        rex.client.queue("pane.new_floating")
+        return true
+      end
+    end
+    return false
+  end,
+}
 rex.unbind("cmd+alt+m")
-rex.bind("cmd+j", "pane.minimize_floating")
+rex.bind("cmd+j", "toggle_floating")
 
 -- Use a physical Ctrl+A prefix for all tmux-style shortcuts.
 rex.bind("ctrl+[KeyA]>shift+[Backslash]", "pane.split", { direction = "right" })
