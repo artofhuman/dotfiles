@@ -994,7 +994,12 @@ in another window, jumping to the line and optional column."
   ;; (eglot-inline-hints-mode 0)
 
   (add-to-list 'eglot-server-programs `((cperl-mode perl-mode) . ("/usr/local/bin/perlnavigator-server" "--stdio")))
-  (add-to-list 'eglot-server-programs '((typescript-mode js-mode) . ("typescript-language-server" "--stdio")))
+  (let ((server (expand-file-name "~/.local/share/emacs-typescript-lsp/bin/typescript-language-server")))
+    (add-to-list 'eglot-server-programs
+                 `((typescript-mode js-mode) . (,(if (file-executable-p server)
+                                                     server
+                                                   "typescript-language-server")
+                                                 "--stdio"))))
   (setq eldoc-documentation-strategy 'eldoc-documentation-compose-eagerly)
   (setq eglot-ignored-server-capabilities '(:documentHighlightProvider :semanticTokensProvider :codeLensProvider :inlayHintProvider))
   (setq eldoc-echo-area-use-multiline-p nil)
