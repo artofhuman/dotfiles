@@ -564,6 +564,14 @@ require("lazy").setup({
     },
 
     { 'tpope/vim-fugitive' },
+
+    -- render markdown in the buffer
+    {
+      "MeanderingProgrammer/render-markdown.nvim",
+      ft = { "markdown" },
+      dependencies = { "nvim-treesitter/nvim-treesitter", "nvim-tree/nvim-web-devicons" },
+      opts = {},
+    },
     ---
     {
       "rest-nvim/rest.nvim",
@@ -613,6 +621,15 @@ vim.opt.wrap = true
 vim.wo.wrap = false
 
 vim.opt.laststatus = 0 -- removing statusline
+
+vim.api.nvim_create_autocmd("FileType", {
+  pattern = "markdown",
+  callback = function()
+    vim.opt_local.wrap = true
+    vim.opt_local.linebreak = true
+    vim.opt_local.breakindent = true
+  end,
+})
 vim.opt.updatetime = 500 -- trigger cursorhold event faster.
 vim.opt.scrolloff = 8 -- annoying scroll fix
 vim.opt.signcolumn = "yes" -- show sign column so that text doesn't shift
@@ -664,11 +681,26 @@ end
 vim.keymap.set('n', '<leader>d', add_debug, { noremap = true, silent = true }) -- Set debug point
 -- rename the word under the cursor 
 vim.keymap.set("n", "<leader>rw", [[:%s/\<<C-r><C-w>\>/<C-r><C-w>/gI<Left><Left><Left>]])
--- Better split switching
--- vim.keymap.set('', '<C-j>', '<C-W>j')
--- vim.keymap.set('', '<C-k>', '<C-W>k')
--- vim.keymap.set('', '<C-h>', '<C-W>h')
--- vim.keymap.set('', '<C-l>', '<C-W>l')
+-- In Rex, move through Neovim splits before handing off pane focus.
+local rex_block, rex_session = vim.env.REX_BLOCK, vim.env.REX_SESSION
+if not vim.env.TMUX and (rex_block or rex_session) and vim.fn.executable('rex') == 1 then
+  local rex_focus = { 'rex', '--timeout', '1s' }
+  if vim.env.REX_SERVER then
+    vim.list_extend(rex_focus, { '--server', vim.env.REX_SERVER })
+  end
+  vim.list_extend(rex_focus, { 'do', rex_block and '-b' or '-s', rex_block or rex_session, 'focus_adjacent' })
+
+  for key, direction in pairs({ h = 'left', j = 'down', k = 'up', l = 'right' }) do
+    local command = vim.list_extend(vim.list_slice(rex_focus), { 'direction=' .. direction })
+    vim.keymap.set('n', '<C-' .. key .. '>', function()
+      if vim.fn.winnr(key) ~= vim.fn.winnr() then
+        vim.cmd.wincmd(key)
+      else
+        vim.fn.system(command)
+      end
+    end, { silent = true, desc = 'Focus split or Rex pane ' .. direction })
+  end
+end
 
 -- Terminal (not sure I need this)
 -- Open terminal in vertical and horizontal split
