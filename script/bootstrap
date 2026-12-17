@@ -32,6 +32,7 @@ install_configs () {
   if [ ! -e "$HOME/.config/rex" ] && [ ! -L "$HOME/.config/rex" ]; then
     link_files "$DOTFILES_ROOT/.config/rex" "$HOME/.config/rex"
   fi
+  tic -x -o "$HOME/.terminfo" "$DOTFILES_ROOT/.config/rex/xterm-rex.terminfo"
 }
 
 install_emacs () {
