@@ -115,11 +115,11 @@
 ;; In a terminal, switch light/dark together with kitty
 (require 'theme-sync)
 
-(set-face-attribute 'default nil :font "Iosevka" :height 160)
+(set-face-attribute 'default nil :font "Iosevka" :height 145)
 (set-face-attribute 'fixed-pitch nil :family "Iosevka")
 
 ;; (set-face-attribute 'default nil :font "Victor Mono" :height 150 :weight 'medium)
-(set-face-attribute 'default nil :font "PragmataPro Mono Liga" :height 160)
+;; (set-face-attribute 'default nil :font "PragmataPro Mono Liga" :height 160)
 ;; (set-face-attribute 'default nil :font "Terminess Nerd Font" :height 170 :weight 'medium)
 ;; (set-face-attribute 'default nil :font "JetBrains Mono" :height 155);; :weight 'light)
 
