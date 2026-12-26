@@ -572,6 +572,39 @@ require("lazy").setup({
       dependencies = { "nvim-treesitter/nvim-treesitter", "nvim-tree/nvim-web-devicons" },
       opts = {},
     },
+    -- images in the buffer (kitty graphics protocol)
+    {
+      "3rd/image.nvim",
+      build = false,
+      opts = {
+        backend = "kitty",
+        processor = "magick_cli",
+        integrations = {
+          markdown = { enabled = true, only_render_image_at_cursor = true },
+        },
+      },
+    },
+    -- mermaid diagrams rendered via mmdc
+    {
+      "3rd/diagram.nvim",
+      ft = { "markdown" },
+      dependencies = { "3rd/image.nvim" },
+      config = function()
+        require("diagram").setup({
+          integrations = { require("diagram.integrations.markdown") },
+          renderer_options = {
+            mermaid = {
+              background = "white",
+              scale = 2,
+              cli_args = { "-c", vim.fn.expand("~/.config/mermaid/config.json") },
+            },
+          },
+        })
+        vim.keymap.set("n", "<leader>md", function()
+          require("diagram").show_diagram_hover()
+        end, { desc = "Show mermaid diagram in a tab" })
+      end,
+    },
     ---
     {
       "rest-nvim/rest.nvim",
