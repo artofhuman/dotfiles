@@ -136,3 +136,19 @@ set-hook -g pane-died 'run-shell -C "set -p -t #{hook_pane} @agent_state exited 
 set-hook -g window-unlinked 'run-shell -C "wait-for -S agent-#{hook_window}"'
 # lane.sh keeps the pane after exit
 bind Enter if -F "#{pane_dead}" kill-pane "display 'This tab is still running'"
+
+# ----------------------
+# Russian layout after the prefix
+bind с new-window
+bind в detach-client
+bind т next-window
+bind з previous-window
+bind ч confirm-before -y -p "kill-pane #P? (Enter/n)" kill-pane
+bind я resize-pane -Z
+bind ц choose-tree -Zw -F "#{E:@agent_tree}"
+bind д last-window
+bind ы choose-tree -Zs
+bind к source-file ~/.tmux.conf \; display "Reloaded!"
+bind х copy-mode
+bind ъ paste-buffer
+bind б command-prompt -I "#W" { rename-window -- "%%" }
