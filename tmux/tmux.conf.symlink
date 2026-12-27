@@ -97,10 +97,42 @@ set -g pane-border-format ""
 set -g message-style "fg=#a06d22,bg=default,bold"
 set -g message-command-style "fg=#a06d22,bg=default,bold"
 set -g status-left "#[fg=#a06d22,bg=default,bold]#S #[fg=default,bg=default,nobold,nounderscore,noitalics]"
-set -g status-right "#[fg=#7f8a8b,bg=default]%I:%M%p #[fg=#7f8a8b,bg=default] %m/%d/%Y "
-setw -g window-status-format "#[fg=#7f8a8b,bg=default] #I#[fg=#7f8a8b,bg=default] #W "
-setw -g window-status-current-format "#[fg=#a06d22,bg=default] #I#[fg=default,bg=default,bold] #W "
+set -g status-right "#{E:@agent_elsewhere}#[fg=#7f8a8b,bg=default]%I:%M%p #[fg=#7f8a8b,bg=default] %m/%d/%Y "
+setw -g window-status-format "#[fg=#7f8a8b,bg=default] #I#[fg=#7f8a8b,bg=default] #W#{E:@agent_tab} "
+setw -g window-status-current-format "#[fg=#a06d22,bg=default] #I#[fg=default,bg=default,bold] #W#{E:@agent_tab} "
 setw -g window-status-activity-style "fg=#c3392f,bg=default"
 setw -g window-status-bell-style "fg=#c3392f,bg=default,bold"
 setw -g window-status-separator ""
 setw -g window-status-style "none,fg=default,bg=default"
+setw -g window-status-current-style "none,fg=default,bg=default"
+
+# ----------------------
+# Agent status in the tabs, written by ~/.dotfiles/tmux/agent-status
+# Marks and colors: one cell each. "working" shows the next frame each second.
+set -g @mark_question "#[fg=#c3392f,bold]?"
+set -g @mark_permission "#[fg=#c3392f,bold]!"
+set -g @mark_error "#[fg=#c3392f]✗"
+set -g @mark_exited "#[fg=#7f8a8b]○"
+set -g @mark_working "#[fg=#a06d22]#{s/0/◐/;s/1/◓/;s/2/◑/;s/3/◒/:#{e|m|:#{T:@agent_sec},4}}"
+set -g @mark_done "#[fg=#448c27]✓"
+set -g @mark_idle "#[fg=#7f8a8b]·"
+
+set -g @agent_sec "%S"
+# states of all panes in the window, or of one pane in the tree
+set -g @agent_all "#{?pane_format,#{@agent_state}/#{@agent_kind},#{P:#{@agent_state}/#{@agent_kind} }}"
+# the most urgent one
+set -g @agent_mark "#{?#{m:*blocked/question*,#{E:@agent_all}},#{E:@mark_question},#{m:*blocked*,#{E:@agent_all}},#{E:@mark_permission},#{m:*error*,#{E:@agent_all}},#{E:@mark_error},#{m:*exited*,#{E:@agent_all}},#{E:@mark_exited},#{m:*working*,#{E:@agent_all}},#{E:@mark_working},#{m:*done*,#{E:@agent_all}},#{E:@mark_done},#{m:*idle*,#{E:@agent_all}},#{E:@mark_idle},}"
+set -g @agent_tab "#{?#{E:@agent_mark}, #{E:@agent_mark}#[default],}"
+# other sessions where an agent waits for an answer
+set -g @agent_elsewhere "#{S:#{?#{&&:#{!=:#{session_name},#{client_session}},#{m:*blocked*,#{W:#{E:@agent_all}}}},#{?#{m:*blocked/question*,#{W:#{E:@agent_all}}},#{E:@mark_question},#{E:@mark_permission}}#[default]#[fg=#a06d22] #{session_name}#[default]  ,}}"
+# choose-tree: mark, the default line of tmux 3.8, question text
+set -g @agent_text "#{?#{==:#{@agent_state},blocked},#[fg=#c3392f] #{q/h:@agent_msg},}"
+set -g @agent_tree "#{?#{||:#{pane_format},#{window_format}},#{?#{E:@agent_mark},#{E:@agent_mark}#[default] ,},}#{?pane_format,#{?pane_marked,#[fg=thememagenta],}#{?pane_floating_flag,#[underscore],}#{pane_current_command}#[fg=themelightgrey]#{pane_flags}#{?#{&&:#{pane_title},#{!=:#{pane_title},#{host_short}}},: \"#{pane_title}\",},window_format,#{?window_marked_flag,#[fg=thememagenta],}#{window_name}#[fg=themelightgrey]#{window_flags}#{?#{&&:#{==:#{window_panes},1},#{&&:#{pane_title},#{!=:#{pane_title},#{host_short}}}},: \"#{pane_title}\",},#[fg=themelightgrey]#{session_windows} windows#{?session_grouped, (group #{session_group}: #{session_group_list}),}#{?session_attached, (attached),}}#{?pane_format,#{E:@agent_text},window_format,#{P:#{E:@agent_text}},}"
+bind w choose-tree -Zw -F "#{E:@agent_tree}"
+# in a pane with an agent the command is the wrapper
+set -g automatic-rename-format "#{?@agent_cmd,#{@agent_cmd},#{?pane_in_mode,[tmux],#{pane_current_command}}}#{?pane_dead,[dead],}"
+# exit and closed window also wake wait.sh
+set-hook -g pane-died 'run-shell -C "set -p -t #{hook_pane} @agent_state exited ; set -p -t #{hook_pane} @agent_kind \"\" ; set -p -t #{hook_pane} @agent_msg \"exit #{pane_dead_status}\" ; wait-for -S agent-#{window_id}"'
+set-hook -g window-unlinked 'run-shell -C "wait-for -S agent-#{hook_window}"'
+# lane.sh keeps the pane after exit
+bind Enter if -F "#{pane_dead}" kill-pane "display 'This tab is still running'"

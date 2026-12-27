@@ -43,6 +43,21 @@ _emacs_here() {
   fi
 }
 
+# ---- Agents: claude and pi show their status in the tmux tabs
+# Without tmux, in pipes and with -p they run as is
+_agent_run() {
+  local py=/Library/Developer/CommandLineTools/usr/bin/python3
+  local run=~/.dotfiles/tmux/agent-status/agent-run.py
+  if [[ -n ${TMUX-} && -n ${TMUX_PANE-} && -t 0 && -t 1 && -x $py && -r $run ]] && (( ! ${@[(I)-p|--print]} )); then
+    $py -I $run "$@"
+  else
+    command "$@"
+  fi
+}
+claude() { _agent_run claude "$@" }
+pi() { _agent_run pi "$@" }
+# ---- End Agents
+
 ## Command history configuration
 HISTFILE=$HOME/.zsh_history
 HISTSIZE=1000000
