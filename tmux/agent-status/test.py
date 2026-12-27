@@ -88,7 +88,7 @@ def bar():
 
 
 def tabs():
-    return re.sub(r"\s+\d\d:\d\d[AP]M.*", "", bar())
+    return re.sub(r"\s+MEM .*", "", bar())
 
 
 def state(pane, *new):
@@ -214,11 +214,11 @@ def sessions():
     check("own session is not in status-right", "one" not in bar()[20:], bar())
     tm("switch-client", "-t", "two")
     time.sleep(1.2)
-    check("blocked agent of another session", re.search(r"\? one  \d\d:\d\d[AP]M", bar()), bar())
+    check("blocked agent of another session", re.search(r"\? one  MEM ", bar()), bar())
     pane = tm("list-panes", "-t", "one:1", "-F", "#{pane_id}")
     tm("send-keys", "-t", pane, "p")
     time.sleep(1.2)
-    check("permission there", re.search(r"! one  \d\d:\d\d[AP]M", bar()), bar())
+    check("permission there", re.search(r"! one  MEM ", bar()), bar())
     tm("send-keys", "-t", pane, "w")
     time.sleep(1.2)
     check("gone after the answer", "one" not in bar(), bar())
@@ -299,7 +299,7 @@ def same():
         if conf != CONF:
             tm("set", "-gw", "window-status-current-style", "none,fg=default,bg=default")
         keys("C-a", "=c", wait=1.5)
-        got.append(re.sub(r"\d\d:\d\d[AP]M", "TIME", shown(True)))
+        got.append(re.sub(r" *MEM .*?HDD +\d+%", "", shown(True)))
         stop()
     check("status line with colors", got[0] == got[1], got[1].split("\n")[0])
 
