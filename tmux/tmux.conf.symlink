@@ -74,6 +74,12 @@ set -g @continuum-restore 'on'
 # Zoom options
 bind-key -n C-Space resize-pane -Z # Ctrl+Space
 
+# Cmd+J in kitty: toggle a popup shell, one per session.
+# A user-key does not work here, popups do not pass it on.
+bind -n C-M-S-F12 if -F '#{m:scratch-*,#{session_name}}' detach-client {
+  run -C "display-popup -E -w 93% -h 93% -s bg=default -S 'fg=#9aa3a4,bg=default' -d '#{pane_current_path}' 'tmux new-session -A -s \"scratch-#{session_name}\" \\; set status off'"
+}
+
 # ----------------------
 # Start windows and pane numbering with index 1 instead of 0
 set -g base-index 1
