@@ -97,7 +97,8 @@ set -g status-right-length "100"
 # fg picks clear contrast on both light #f7f7f7 and dark #0e1415
 # accent #a06d22, muted #7f8a8b, activity #c3392f
 set -g pane-border-style "fg=#9aa3a4,bg=default"
-set -g pane-active-border-style "fg=#a06d22,bg=default"
+# same as inactive: no active pane highlight
+set -g pane-active-border-style "fg=#9aa3a4,bg=default"
 # set -g pane-border-status bottom
 set -g pane-border-format ""
 set -g message-style "fg=#a06d22,bg=default,bold"
