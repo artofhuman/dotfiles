@@ -4,7 +4,7 @@
 st-view shows a client of st-dev, so a capture of it is the real screen with the status line.
 TMUX_CONF=FILE and ZSH_BLOCK=FILE test other files than the ones in the dotfiles.
 """
-import os, pty, re, shutil, subprocess, sys, tempfile, time
+import base64, fcntl, os, pty, re, select, shutil, signal, struct, subprocess, sys, tempfile, termios, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CONF = os.environ.get("TMUX_CONF") or HERE + "/../tmux.conf.symlink"
@@ -260,6 +260,59 @@ def shell():
     check("exit closes a normal tab", tabs() == "one  1 zsh  2 zsh", tabs())
 
 
+def outer():
+    """What the outer terminal gets, on raw clients of both sessions."""
+    print("== status for the outer terminal")
+    fds = []
+    for s in ("one", "two"):
+        pid, fd = pty.fork()
+        if pid == 0:
+            os.execvpe("tmux", ["tmux", "-L", "st-dev", "attach", "-t", s], ENV)
+        fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("4H", 30, 120, 0, 0))
+        fds.append((pid, fd))
+
+    def got():
+        res = []
+        for _, fd in fds:
+            out = b""
+            while select.select([fd], [], [], 0.3)[0] and len(out) < 1 << 20:
+                out += os.read(fd, 65536)
+            res.append([x.decode() for x in re.findall(rb"\x1b\]7501;([^\x07\x1b]*)\x07", out)])
+        return res
+
+    got()
+    win, pane = tm("new-window", "-d", "-t", "one:", "-P", "-F", "#{window_id} #{pane_id}", "zsh").split()
+    rec = "id=tmux-" + pane[1:]
+    time.sleep(1)
+    tm("send-keys", "-t", pane, "claude", "Enter")
+    time.sleep(2)
+    seen = got()
+    check("idle from a tab in the background", seen == [[f"state=idle:{rec}"], []], seen)
+    tm("send-keys", "-t", pane, "wwp")
+    time.sleep(1)
+    seen = got()
+    msg = base64.b64encode(b"approve Bash: ls").decode()
+    check("each change once, with kind and message", seen == [[f"state=working:{rec}", f"state=blocked:{rec}:kind=permission:msg={msg}"], []], seen)
+    tm("send-keys", "-t", pane, "q")
+    time.sleep(1)
+    seen = got()
+    check("exit clears it", seen == [[f"state=clear:{rec}"], []], seen)
+    check("passthrough is off again", tm("show", "-p", "-t", pane, "allow-passthrough") == "")
+    tm("send-keys", "-t", pane, "claude", "Enter")
+    time.sleep(2)
+    tm("send-keys", "-t", pane, "w")
+    time.sleep(0.5)
+    got()
+    tm("kill-window", "-t", win)
+    time.sleep(1)
+    seen = got()
+    check("a killed tab clears it", seen == [[f"state=clear:{rec}"], []], seen)
+    for pid, fd in fds:
+        os.kill(pid, signal.SIGTERM)
+        os.close(fd)
+        os.waitpid(pid, 0)
+
+
 def lanes():
     print("== lanes and wait.sh")
     here = tm("list-panes", "-t", "two:", "-F", "#{pane_id}")
@@ -313,6 +366,7 @@ try:
     sessions()
     shell()
     lanes()
+    outer()
     stop()
     if os.environ.get("OLD_CONF"):
         same()

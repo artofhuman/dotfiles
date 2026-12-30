@@ -3,6 +3,7 @@
 
 tmux does not know OSC 7501 and answers DA1 itself, so claude decides "not supported".
 This wrapper sits before tmux, so its reply comes first. All other bytes pass unchanged.
+The status also goes through tmux to the outer terminal (kitty tab), one record per pane.
 """
 import base64, fcntl, os, pty, queue, re, select, signal, subprocess, sys, termios, threading, time, tty
 
@@ -13,6 +14,7 @@ START = b"\x1b]7501;"
 REPORT = re.compile(rb"\x1b\]7501;([^\x07\x1b]*)(?:\x07|\x1b\\)")
 REPLY = b"\x1b]7501;?:states=idle,working,done,blocked,error:kinds=permission,question,auth\x1b\\"
 STATES = {"idle", "working", "done", "blocked", "error", "clear"}
+RECORD = "tmux-" + PANE[1:]
 jobs, last = queue.Queue(), None
 
 
@@ -27,7 +29,7 @@ def worker():
     run_quiet("tmux", "set", "-p", "-t", PANE, "@agent_cmd", os.path.basename(sys.argv[1]))  # tab name
     while (new := jobs.get()) is not None:
         run_quiet(SETSTATE, PANE, *new)
-    run_quiet("tmux", "set", "-pu", "-t", PANE, "@agent_cmd")
+    run_quiet("tmux", "set", "-pu", "-t", PANE, "@agent_cmd", ";", "set", "-pu", "-t", PANE, "allow-passthrough")
 
 
 def text(v):
@@ -38,21 +40,59 @@ def text(v):
     return "".join(c for c in s if c.isprintable())[:200]
 
 
-def report(body):
+def outer(state, kind, msg):
+    """The report for the outer terminal."""
+    kind = f":kind={kind}" if kind else ""
+    msg = ":msg=" + base64.b64encode(msg.encode()).decode() if msg else ""
+    return f"\x1b]7501;state={state}:id={RECORD}{kind}{msg}\x07".encode()
+
+
+def through(seq):
+    return b"\x1bPtmux;" + seq.replace(b"\x1b", b"\x1b\x1b") + b"\x1b\\"
+
+
+def leave():
+    """Remove the record. In a killed pane only the tty of the client is left."""
+    seq = outer("clear", "", "")
+    try:
+        return write_all(1, through(seq))
+    except OSError:
+        pass
+    try:
+        ttys = subprocess.run(["tmux", "list-clients", "-t", SESSION, "-F", "#{client_tty}"],
+                              stdin=subprocess.DEVNULL, capture_output=True, text=True).stdout.split()
+        for path in ttys:
+            out = os.open(path, os.O_WRONLY | os.O_NOCTTY | os.O_NONBLOCK)
+            os.write(out, seq)
+            os.close(out)
+    except OSError:
+        pass
+
+
+def report(m):
+    """Take one report out of the output, return what goes to tmux in its place."""
+    global typed
+    body = m[1]
+    if body == b"?":
+        typed += REPLY
+        return b""
     kv = dict(p.split("=", 1) for p in body.decode("ascii", "ignore").split(":") if "=" in p)
     if kv.get("state") not in STATES or "id" in kv:  # child records are ignored
-        return
-    status(kv["state"], kv.get("kind", "") if kv["state"] == "blocked" else "", text(kv.get("msg", "")))
+        return b""
+    new = kv["state"], kv.get("kind", "") if kv["state"] == "blocked" else "", text(kv.get("msg", ""))
+    return through(outer(*new)) if status(*new) else b""
 
 
 def status(*new):
     global last
-    if new != last:
-        last = new
-        jobs.put(new)
-        if LOG:
-            with open(LOG, "a") as f:
-                print(f"{time.time():.3f}", PANE, "osc", *new, file=f)
+    if new == last:
+        return False
+    last = new
+    jobs.put(new)
+    if LOG:
+        with open(LOG, "a") as f:
+            print(f"{time.time():.3f}", PANE, "osc", *new, file=f)
+    return True
 
 
 def write_all(fd, data):
@@ -96,6 +136,8 @@ def lead():
         forward(signal.SIGCONT, None)
 
 
+SESSION = subprocess.run(["tmux", "set", "-p", "-t", PANE, "allow-passthrough", "all", ";", "display", "-p", "-t", PANE, "#{session_id}"],
+                         stdin=subprocess.DEVNULL, capture_output=True, text=True).stdout.strip()
 pid, fd = pty.fork()
 if pid == 0:
     lead()
@@ -161,12 +203,7 @@ try:
             if not data:
                 break
             data, held = held + data, b""
-            for m in REPORT.finditer(data):
-                if m[1] == b"?":
-                    typed += REPLY
-                else:
-                    report(m[1])
-            data = REPORT.sub(b"", data)
+            data = REPORT.sub(report, data)
             i = data.rfind(b"\x1b")
             if i >= 0 and len(data) - i <= 4096 and (START.startswith(data[i:]) or data[i:].startswith(START)):
                 data, held = data[:i], data[i:]
@@ -184,6 +221,7 @@ try:
             held = b""
 finally:
     os.close(fd)  # hang up whatever is left
+    leave()
     status("clear", "", "")
     jobs.put(None)
     t.join()
